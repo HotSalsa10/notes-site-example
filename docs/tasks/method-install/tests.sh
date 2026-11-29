@@ -57,35 +57,33 @@ run-checks-passes() {
 }
 
 # expected: the workflow Method checks runs for the commit on the push, and
-# its run ends in success (expected.tsv)
+# its run ends in success (expected.tsv). Its three parts are each checked,
+# whatever the others gave, and each one that fails is named.
 ci-green-on-push() {
   local name=ci-green-on-push wf=.github/workflows/method-checks.yml
-  local out rc sha runs first id status conclusion event
+  local out rc sha runs first id status conclusion event bad=
   printf '%s\n' "$name: $wf, the checks as CI runs them, and GitHub's run for HEAD"
-  # the workflow runs on every push, and its run step is the checks with CI=true
+  # 1. the workflow runs on every push, and its run step is the checks with CI=true
   if [ ! -f "$wf" ]; then
-    fail "$name" "$wf is not there"
-    return
+    bad="$bad; $wf is not there"
+  else
+    if ! grep -qx '  push:' "$wf" || ! grep -qxF '    branches: ["**"]' "$wf"; then
+      bad="$bad; $wf does not run on a push to every branch"
+    fi
+    if ! grep -qxF '          CI=true bash scripts/method/run-checks.sh' "$wf"; then
+      bad="$bad; $wf does not run the checks with CI=true"
+    fi
   fi
-  if ! grep -qx '  push:' "$wf" || ! grep -qxF '    branches: ["**"]' "$wf"; then
-    fail "$name" "$wf does not run on a push to every branch"
-    return
-  fi
-  if ! grep -qxF '          CI=true bash scripts/method/run-checks.sh' "$wf"; then
-    fail "$name" "$wf does not run the checks with CI=true"
-    return
-  fi
-  show "the workflow runs on a push to every branch, and runs: CI=true bash scripts/method/run-checks.sh"
-  # the same step here
+  [ -n "$bad" ] || show "the workflow runs on a push to every branch, and runs: CI=true bash scripts/method/run-checks.sh"
+  # 2. the same step here
   out=$(CI=true bash scripts/method/run-checks.sh 2>&1)
   rc=$?
   show "$out"
   show "exit=$rc"
   if [ "$rc" -ne 0 ]; then
-    fail "$name" "the workflow's step exits $rc here, not 0, so its run would be red"
-    return
+    bad="$bad; the workflow's step exits $rc here, not 0, so its run would be red"
   fi
-  # GitHub's run for this commit, on a push
+  # 3. GitHub's run for this commit, on a push (gh lists the newest first)
   sha=$(git rev-parse HEAD)
   runs=$(gh run list --commit "$sha" --event push --workflow method-checks.yml \
     --json databaseId,status,conclusion,event \
@@ -95,22 +93,20 @@ ci-green-on-push() {
   show "${runs:-(no run)}"
   show "exit=$rc"
   if [ "$rc" -ne 0 ]; then
-    fail "$name" "could not read GitHub's runs for $sha"
-    return
+    bad="$bad; could not read GitHub's runs for $sha"
+  elif [ -z "$runs" ]; then
+    bad="$bad; GitHub has no run of Method checks for $sha on a push (is it pushed?)"
+  else
+    first=$(printf '%s\n' "$runs" | head -n 1)
+    IFS=$'\t' read -r id status conclusion event <<<"$first"
+    if [ "$status" != completed ]; then
+      bad="$bad; run $id for $sha has not ended (status $status)"
+    elif [ "$conclusion" != success ]; then
+      bad="$bad; run $id for $sha ended in $conclusion, not success"
+    fi
   fi
-  if [ -z "$runs" ]; then
-    fail "$name" "GitHub has no run of Method checks for $sha on a push (is it pushed?)"
-    return
-  fi
-  # gh lists the newest run first
-  first=$(printf '%s\n' "$runs" | head -n 1)
-  IFS=$'\t' read -r id status conclusion event <<<"$first"
-  if [ "$status" != completed ]; then
-    fail "$name" "run $id for $sha has not ended (status $status)"
-    return
-  fi
-  if [ "$conclusion" != success ]; then
-    fail "$name" "run $id for $sha ended in $conclusion, not success"
+  if [ -n "$bad" ]; then
+    fail "$name" "${bad#; }"
     return
   fi
   pass "$name"
