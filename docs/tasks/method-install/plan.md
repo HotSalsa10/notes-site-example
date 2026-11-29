@@ -42,6 +42,7 @@ If the tester's failing run is lost (its receipt is kept in this clone only), it
 6. The tests for the three cases are in `docs/tasks/method-install/tests.sh`, each named by its case. They were seen to fail on the take-back commit and to pass on the finished version. Nothing in them is shaped to pass on their inputs alone. Every gh call in them is a read that `.claude/hooks/method/gh-shapes.txt` allows (`gh run list`, `gh run view`), as the guard does not see calls made from inside a script.
 
 Checked after the reviews, not by them. These two can only hold once the reviews are done, so a reviewer judges only that the plan provides for them. The main session checks them at method-finish steps 10 to 13, and the owner sees them:
+
 7. `bash scripts/method/done-check.sh --ready` prints READY on this branch (it needs the verdict line, which step 10 adds after the reviews), and the pull request's text holds that READY line (step 12).
 8. After the last push (step 11), the Method checks run for the pull request's last commit is read once it has ended, and it is success; the report at step 13 says so. The owner sees it green before merging ([EYES] below).
 
@@ -84,6 +85,9 @@ Round 2, on tree 7b74e63: APPROVE, 1 finding (not blocking) and 2 small points. 
 1. Criteria 4 (its second half) and 7 can only be met after the reviews, so a reviewer of the built change could ask for what no fix gives. Fixed: they are now criteria 7 and 8, under "Checked after the reviews, not by them".
 - a. Two new claims had no VERIFIED or INFERRED mark. Fixed: both are marked VERIFIED, with what showed them.
 - b. Just after a push, the run may not show yet. Fixed: the list is read again until the run shows, then watched.
+
+Round 3, on tree 203795e: APPROVE, no finding and 1 small point. The method allows no further plan-review round. Its disposition:
+- a. Criteria 7 and 8 showed as running text on GitHub, as no blank line came before them. Fixed: a blank line added. This and the record of round 3 are the only changes since round 3.
 
 ## Questions
 
