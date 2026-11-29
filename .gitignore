@@ -1,0 +1,4 @@
+# >>> method
+.method/local/
+.claude/settings.local.json
+# <<< method
