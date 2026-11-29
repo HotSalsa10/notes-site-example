@@ -2,6 +2,7 @@
 
 Tier: FULL
 Paths: .claude, .github, .gitattributes, .gitignore, AGENTS.md, CHANGELOG.md, CLAUDE.md, DECISIONS.md, REVIEW.md, RISKS.md, ROADMAP.md, SPEC.md, TASKS.md, TESTS.md, checks, docs/method, docs/incident-checklist.md, docs/tasks/method-install, scripts
+Approved: 2026-11-29 15:56 "approve method-install"
 
 ## What the task is
 
