@@ -1,0 +1,4 @@
+case	inputs	expected	source
+run-checks-passes	command=bash scripts/method/run-checks.sh;commit=the finished version of this branch	exit 0, and its passed line names method-files, secrets and fast-tests	the owner, the person with authority, who signs these results: case 1 of their request in this session
+ci-green-on-push	workflow=.github/workflows/method-checks.yml;event=push;commit=the finished version, pushed to this branch	the workflow Method checks runs for that commit on the push, and its run ends in success	the owner, the person with authority, who signs these results: case 2 of their request in this session
+owner-rule-in-pack	file=.claude/rules/pack/project.md	the file holds the line: - Every page links back to the start page. Why: a reader should never get lost.	the owner, the person with authority, who signs these results: case 3 of their request in this session, and their RULE answer in .claude/setup-answers.txt
