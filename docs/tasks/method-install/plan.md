@@ -28,7 +28,7 @@ No requirement in SPEC.md covers it. SPEC.md holds only setup's example R1 (VERI
 
 ## Can it be done
 
-Yes, with one step out of the usual order. The install's files exist already, so the tests cannot see it missing on their own. For the failing run, one commit after the tests' commit takes back two of setup's files, which the guard lets Claude change: `checks/project.tsv` (it holds the fast-tests row) and `.claude/rules/pack/project.md` (the owner's rule). That commit is pushed, so that CI runs on it too. Once its CI run has ended, the tester runs there and is expected to say TESTS FAIL. With the two files gone, run-checks exits 3 (fast-tests no longer runs), locally and with CI=true, and the rule is not there. The next commit puts both files back exactly, by `git revert --no-edit` of that commit. No method file and no setting is taken back, and the working tree never leaves this branch.
+Yes, with one step out of the usual order. The install's files exist already, so the tests cannot see it missing on their own. For the failing run, one commit after the tests' commit takes back two of setup's files, which the guard lets Claude change: `checks/project.tsv` (it holds the fast-tests row) and `.claude/rules/pack/project.md` (the owner's rule). That commit is pushed, so that CI runs on it too. Once its CI run has ended, the tester runs there and is expected to say TESTS FAIL. With the two files gone, run-checks exits 3 (fast-tests no longer runs), locally and with CI=true, and the rule is not there (VERIFIED by the plan's reviewer in throwaway copies, rounds 1 and 2: "project-checks: SKIPPED - checks/*.tsv lists no checks", exit 3 both ways; the revert gave back the same tree). The next commit puts both files back exactly, by `git revert --no-edit` of that commit. No method file and no setting is taken back, and the working tree never leaves this branch.
 
 If the tester's failing run is lost (its receipt is kept in this clone only), it is made again on this branch the same way: a new take-back commit of the same two files, the tester there, then `git revert --no-edit` of it. It is never made by switching to another branch or commit. The method-finish skill's "When a receipt is missing" says to switch (`git switch -c`), and the owner's limit for this session forbids that, so the owner's limit wins here. A run on the finished files cannot stand in for it: done-check does not count a TESTS FAIL on the finished files.
 
@@ -37,15 +37,18 @@ If the tester's failing run is lost (its receipt is kept in this clone only), it
 1. The change holds the install (the method's files as `scripts/method/method.lock` lists them, and setup's files as setup-write writes them from `.claude/setup-answers.txt`), this task's folder, and this change's lines in TASKS.md and CHANGELOG.md. Nothing else.
 2. Nothing under `pages/`, nor `README.md` or `check-links.pl`, differs from main.
 3. `bash scripts/method/run-checks.sh` exits 0, and its passed line names method-files, secrets and fast-tests.
-4. The workflow Method checks runs on the push of the finished version, and its run ends in success. After the last push (method-finish step 11), the run for the pull request's last commit is read once it has ended, and it is success too; the report at step 13 says so.
+4. The workflow Method checks runs on the push of the finished version, and its run ends in success.
 5. `.claude/rules/pack/project.md` holds the owner's rule, word for word.
 6. The tests for the three cases are in `docs/tasks/method-install/tests.sh`, each named by its case. They were seen to fail on the take-back commit and to pass on the finished version. Nothing in them is shaped to pass on their inputs alone. Every gh call in them is a read that `.claude/hooks/method/gh-shapes.txt` allows (`gh run list`, `gh run view`), as the guard does not see calls made from inside a script.
-7. `bash scripts/method/done-check.sh --ready` prints READY on this branch, and the pull request's text holds that READY line (method-finish step 12).
+
+Checked after the reviews, not by them. These two can only hold once the reviews are done, so a reviewer judges only that the plan provides for them. The main session checks them at method-finish steps 10 to 13, and the owner sees them:
+7. `bash scripts/method/done-check.sh --ready` prints READY on this branch (it needs the verdict line, which step 10 adds after the reviews), and the pull request's text holds that READY line (step 12).
+8. After the last push (step 11), the Method checks run for the pull request's last commit is read once it has ended, and it is success; the report at step 13 says so. The owner sees it green before merging ([EYES] below).
 
 ## The cases of expected.tsv, in words
 
 - run-checks-passes: on the finished version, `bash scripts/method/run-checks.sh` exits 0, and its passed line names method-files, secrets and fast-tests.
-- ci-green-on-push: when the finished version is pushed to this branch, the workflow Method checks runs for that commit because of the push, and the run ends in success. The test reads the run from GitHub (a read only), once. It also checks, in the repository, that the workflow runs on every push and that its run step is the checks with CI=true. Locally it runs that same step. Before the tester is launched, the main session waits until that run has ended: it reads the run's id with `gh run list --commit <the commit>`, then waits with `gh run watch <id>`. So the tester always reads a run that has ended, and its result does not depend on when it runs. When there is no run for the commit, or the run has not ended, the test fails and says which; it never passes then.
+- ci-green-on-push: when the finished version is pushed to this branch, the workflow Method checks runs for that commit because of the push, and the run ends in success. The test reads the run from GitHub (a read only), once. It also checks, in the repository, that the workflow runs on every push and that its run step is the checks with CI=true. Locally it runs that same step. Before the tester is launched, the main session waits until that run has ended: it reads the run's id with `gh run list --commit <the commit>`, listing again until the run shows (just after a push, GitHub may not have made it yet, and the list is then empty), then waits with `gh run watch <id>`. So the tester always reads a run that has ended, and its result does not depend on when it runs. When there is no run for the commit, or the run has not ended, the test fails and says which; it never passes then.
 - owner-rule-in-pack: `.claude/rules/pack/project.md` holds the line "- Every page links back to the start page. Why: a reader should never get lost."
 
 ## Choices that are hard to undo
@@ -63,7 +66,7 @@ If the tester's failing run is lost (its receipt is kept in this clone only), it
 - [EYES] After the merge, the owner sees that the CI run on main is green.
 - The review covers 18394 new lines, most of them the method's own scripts. The reviewers may read setup's files more closely than the method's scripts. `method-files` ties those scripts to the lock, not to the published release (see INFERRED above).
 - The take-back commit leaves the fast-tests row and the rule out of one commit in the branch's history. If putting them back went wrong, the final tester run fails on run-checks-passes or owner-rule-in-pack, so it cannot pass unseen.
-- The CI test reads GitHub. When GitHub cannot be read, or the run has not finished, the test fails and says so. It never passes in that case. `gh auth status` here says the session's token is invalid, yet reads of this repository's runs work, as the repository is public. A tester elsewhere may not read GitHub; the CI case then fails.
+- The CI test reads GitHub. When GitHub cannot be read, or the run has not finished, the test fails and says so. It never passes in that case. `gh auth status` here says the session's token is invalid, yet reads of this repository's runs work, as the repository is public (VERIFIED: `gh auth status` printed "The token in GH_TOKEN is invalid", exit 1; `gh run list --commit a03cb60...` printed the run, success, exit 0; the API gives the visibility as public). A tester elsewhere may not read GitHub; the CI case then fails.
 - The take-back commit is pushed, so the branch's history on GitHub holds one red CI run, for that commit. That is expected, and it shows the CI case can see red.
 - Receipts are kept in this clone only. If this session's container is lost before the pull request, the reviews, the security check, the tester's passing run and the reporter are run again on the same version. The failing run is made again as "Can it be done" says, never by switching.
 
@@ -72,10 +75,15 @@ If the tester's failing run is lost (its receipt is kept in this clone only), it
 Round 1, on tree 1ff18cc: REQUEST CHANGES, 3 findings (1 blocking) and 3 small points. Each, with its disposition:
 1. Blocking: the CI case's result depended on when the tester ran. Fixed: the main session waits for the run to end (`gh run list --commit`, then `gh run watch`) before every tester launch, and the test reads it once ("The cases of expected.tsv, in words"; "Choices that are hard to undo").
 2. Question: a lost failing run could not be made again within the owner's limits. Fixed: it is made again on this branch by a new take-back commit and its revert, never by switching ("Can it be done"; Risks).
-3. Nothing checked CI on the commit the owner merges. Fixed: acceptance criterion 4 reads that run after the last push, and a new [EYES] item asks the owner to see it green before merging.
+3. Nothing checked CI on the commit the owner merges. Fixed: an acceptance criterion (now criterion 8) reads that run after the last push, and a new [EYES] item asks the owner to see it green before merging.
 - a. The reason against a CI row was wrong. Fixed: a CI job cannot see its own run end.
 - b. The setup-write line rested on "11 kept". Fixed: the 11 kept files were compared with their templates by `cmp`, all the same.
 - c. No criterion said the pull request holds the READY line. Fixed: acceptance criterion 7.
+
+Round 2, on tree 7b74e63: APPROVE, 1 finding (not blocking) and 2 small points. Each, with its disposition:
+1. Criteria 4 (its second half) and 7 can only be met after the reviews, so a reviewer of the built change could ask for what no fix gives. Fixed: they are now criteria 7 and 8, under "Checked after the reviews, not by them".
+- a. Two new claims had no VERIFIED or INFERRED mark. Fixed: both are marked VERIFIED, with what showed them.
+- b. Just after a push, the run may not show yet. Fixed: the list is read again until the run shows, then watched.
 
 ## Questions
 
