@@ -2,6 +2,7 @@
 
 Tier: LIGHT
 Paths: .claude/hooks/method, .claude/rules/method, .claude/skills/method-finish, .claude/skills/method-start, docs/method, scripts/method, docs/tasks/method-update, TASKS.md, CHANGELOG.md
+Approved: 2026-11-30 16:01 "approve method-update"
 
 ## What the task is
 
